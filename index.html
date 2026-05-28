@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sorrow — OSINT · Social Injection</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #000;
+      color: #d0d0d0;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,.016) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.016) 1px, transparent 1px);
+      background-size: 52px 52px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* grain removed — was causing per-frame SVG filter repaint */
+
+    .container {
+      max-width: 940px;
+      margin: 0 auto;
+      padding: 52px 20px 40px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── HEADER ── */
+    header { text-align: center; margin-bottom: 48px; }
+
+    .logo-wrap {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .angel-icon {
+      width: 54px;
+      height: 66px;
+      margin-bottom: 14px;
+      filter: drop-shadow(0 0 16px rgba(255,255,255,.14));
+    }
+
+    .logo-title {
+      font-size: 40px;
+      font-weight: 900;
+      letter-spacing: 16px;
+      text-transform: uppercase;
+      color: #fff;
+      line-height: 1;
+      text-indent: 16px;
+    }
+
+    .logo-project {
+      margin-top: 8px;
+      font-size: 10px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: #2e2e2e;
+    }
+
+    .logo-project em { font-style: normal; color: #484848; }
+
+    .logo-sub {
+      margin-top: 7px;
+      font-size: 10px;
+      color: #252525;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 5px; height: 5px;
+      background: #b91c1c;
+      border-radius: 50%;
+      margin-right: 5px;
+      animation: blink 2.5s ease infinite;
+    }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.15} }
+
+    /* ── WARNING ── */
+    .warning {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 11px 14px;
+      background: #150000;
+      border: 1px solid #6b0f0f;
+      border-radius: 3px;
+      margin-bottom: 22px;
+      font-size: 12px;
+      color: #e03333;
+      line-height: 1.6;
+      letter-spacing: .2px;
+    }
+
+    .warning-icon { flex-shrink: 0; font-size: 14px; margin-top: 1px; }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex;
+      gap: 3px;
+      background: #030303;
+      border: 1px solid #181818;
+      border-radius: 4px;
+      padding: 4px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex: 1;
+      min-width: 108px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 3px;
+      border: 1px solid transparent;
+      color: #8a8a8a;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: color .2s, box-shadow .2s, background .2s;
+      white-space: nowrap;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+    }
+
+    /* Each tab: a different dark atmospheric gradient */
+    #tab-nick    { background: radial-gradient(ellipse 70% 80% at 72% 12%, #242424 0%, #080808 55%, #000 100%); }
+    #tab-fio     { background: radial-gradient(ellipse 50% 65% at 28% 65%, #202020 0%, #0a0a0a 48%, #000 100%); }
+    #tab-phone   { background: linear-gradient(110deg, #020202 0%, #1e1e1e 30%, #0d0d0d 60%, #010101 100%); }
+    #tab-email   { background: radial-gradient(ellipse 80% 52% at 55% 90%, #1c0c0c 0%, #070707 50%, #000 100%); }
+    #tab-general { background: radial-gradient(ellipse 36% 70% at 50% 44%, #1d1d1d 0%, #040404 50%, #000 100%); }
+
+    .tab:hover {
+      color: #fff;
+      box-shadow: inset 0 2px 0 rgba(180, 28, 28, .7);
+    }
+
+    .tab.active {
+      background: #161616;
+      color: #fff;
+      border-color: #2c2c2c;
+      box-shadow: inset 0 -2px 0 rgba(255,255,255,.28);
+    }
+
+    .tab-icon { font-size: 13px; }
+
+    /* ── CARD ── */
+    .card {
+      background: #040404;
+      border: 1px solid #181818;
+      border-radius: 3px;
+      padding: 22px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 3.5px;
+      color: #272727;
+      margin-bottom: 16px;
+    }
+
+    /* ── INPUT ── */
+    .input-group { display: flex; gap: 7px; margin-bottom: 20px; }
+
+    .input-wrap { flex: 1; position: relative; }
+
+    .input-icon {
+      position: absolute;
+      left: 12px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 14px;
+      pointer-events: none;
+      opacity: .4;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 11px 11px 38px;
+      background: #070707;
+      border: 1px solid #1e1e1e;
+      border-radius: 3px;
+      color: #d0d0d0;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s;
+      letter-spacing: .3px;
+    }
+
+    input[type="text"]:focus { border-color: #3e3e3e; }
+    input[type="text"]::placeholder { color: #2a2a2a; }
+
+    .btn-search {
+      padding: 11px 20px;
+      background: #0d0d0d;
+      border: 1px solid #282828;
+      border-radius: 3px;
+      color: #999;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+
+    .btn-search:hover { background: #181818; border-color: #3e3e3e; color: #ddd; }
+    .btn-search:active { background: #1e1e1e; }
+
+    /* ── DORK SECTIONS ── */
+    .dork-section { margin-bottom: 16px; }
+
+    .dork-section-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2.5px;
+      color: #282828;
+      margin-bottom: 7px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #111;
+    }
+
+    .dork-section-title span.badge {
+      background: #090909;
+      border: 1px solid #181818;
+      border-radius: 2px;
+      padding: 1px 5px;
+      font-size: 9px;
+      color: #282828;
+    }
+
+    .dork-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 4px;
+    }
+
+    .dork-item {
+      display: flex;
+      align-items: center;
+      background: #060606;
+      border: 1px solid #131313;
+      border-radius: 3px;
+      overflow: hidden;
+      transition: border-color .15s;
+    }
+
+    .dork-item:hover { border-color: #2c2c2c; }
+
+    .dork-platform {
+      padding: 9px 10px;
+      font-size: 15px;
+      border-right: 1px solid #111;
+      background: #030303;
+      min-width: 42px;
+      text-align: center;
+    }
+
+    .dork-info { flex: 1; padding: 6px 10px; min-width: 0; }
+
+    .dork-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #808080;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: .2px;
+    }
+
+    .dork-query {
+      font-size: 10px;
+      color: #2e2e2e;
+      font-family: 'Courier New', monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .dork-actions {
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid #111;
+    }
+
+    .btn-open {
+      padding: 9px 9px;
+      background: transparent;
+      border: none;
+      color: #2c2c2c;
+      cursor: pointer;
+      font-size: 13px;
+      transition: color .12s, background .12s;
+      line-height: 1;
+    }
+
+    .btn-open:hover { color: #aaa; background: #0f0f0f; }
+
+    .btn-copy {
+      padding: 9px 9px;
+      background: transparent;
+      border: none;
+      border-top: 1px solid #111;
+      color: #2c2c2c;
+      cursor: pointer;
+      font-size: 12px;
+      transition: color .12s, background .12s;
+      line-height: 1;
+    }
+
+    .btn-copy:hover { color: #777; background: #0f0f0f; }
+    .btn-copy.copied { color: #666; }
+
+    /* ── OPEN ALL BAR ── */
+    .open-all-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .results-count {
+      font-size: 11px;
+      color: #2c2c2c;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+    }
+
+    .results-count strong { color: #505050; }
+
+    .btn-open-all {
+      padding: 7px 14px;
+      background: transparent;
+      border: 1px solid #222;
+      border-radius: 3px;
+      color: #505050;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .btn-open-all:hover { border-color: #444; color: #aaa; background: #0d0d0d; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state {
+      text-align: center;
+      padding: 56px 20px;
+    }
+
+    .empty-state .empty-icon { font-size: 34px; margin-bottom: 14px; opacity: .2; }
+
+    .empty-state h3 {
+      font-size: 11px;
+      margin-bottom: 8px;
+      color: #2a2a2a;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+    }
+
+    .empty-state p { font-size: 12px; line-height: 1.9; color: #222; }
+
+    /* ── PANEL ── */
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 22px 0 14px;
+      color: #1c1c1c;
+      font-size: 10px;
+      border-top: 1px solid #0e0e0e;
+      margin-top: 28px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    footer a { color: #262626; text-decoration: none; }
+    footer a:hover { color: #555; }
+
+    @media (max-width: 600px) {
+      .input-group { flex-direction: column; }
+      .dork-grid { grid-template-columns: 1fr; }
+      .logo-title { font-size: 28px; letter-spacing: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="logo-wrap">
+      <svg class="angel-icon" viewBox="0 0 50 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="25" cy="5.5" rx="11" ry="3.2" stroke="white" stroke-width="1.4" fill="none" opacity=".8"/>
+        <ellipse cx="25" cy="15" rx="5" ry="6" fill="white"/>
+        <path d="M20 25 C13 21 1 20 0 33 C2 45 7 50 11 49 C14 42 17 36 20 33" fill="white"/>
+        <path d="M30 25 C37 21 49 20 50 33 C48 45 43 50 39 49 C36 42 33 36 30 33" fill="white"/>
+        <path d="M20 33 C17 44 15 54 14 64 L25 57 L36 64 C35 54 33 44 30 33 Q25 38 20 33Z" fill="white"/>
+      </svg>
+      <div class="logo-title">Sorrow</div>
+      <div class="logo-project">a <em>Social Injection</em> tool</div>
+      <div class="logo-sub"><span class="live-dot"></span>osint дорк генератор</div>
+    </div>
+  </header>
+
+  <div class="warning">
+    <span class="warning-icon">⚠</span>
+    <span>Инструмент предназначен только для легального OSINT-поиска публично доступной информации.
+    Используй ответственно и в рамках закона.</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('nick')" id="tab-nick">
+      <span class="tab-icon">👤</span> Никнейм
+    </button>
+    <button class="tab" onclick="switchTab('fio')" id="tab-fio">
+      <span class="tab-icon">🪪</span> ФИО
+    </button>
+    <button class="tab" onclick="switchTab('phone')" id="tab-phone">
+      <span class="tab-icon">📱</span> Номер
+    </button>
+    <button class="tab" onclick="switchTab('email')" id="tab-email">
+      <span class="tab-icon">📧</span> Email
+    </button>
+    <button class="tab" onclick="switchTab('general')" id="tab-general">
+      <span class="tab-icon">🌐</span> Общий
+    </button>
+  </div>
+
+  <div class="tab-panel active" id="panel-nick">
+    <div class="card">
+      <div class="card-title">Поиск по никнейму / юзернейму</div>
+      <div class="input-group">
+        <div class="input-wrap">
+          <span class="input-icon">👤</span>
+          <input type="text" id="input-nick" placeholder="username, @nick, псевдоним..." oninput="generate('nick')" />
+        </div>
+        <button class="btn-search" onclick="generate('nick')">Найти</button>
+      </div>
+      <div id="results-nick"><div class="empty-state">
+        <div class="empty-icon">◈</div>
+        <h3>Введи никнейм</h3>
+        <p>Соцсети, форумы, пасте-сайты,<br>OSINT-инструменты</p>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-fio">
+    <div class="card">
+      <div class="card-title">Поиск по ФИО</div>
+      <div class="input-group">
+        <div class="input-wrap">
+          <span class="input-icon">🪪</span>
+          <input type="text" id="input-fio" placeholder="Иванов Иван Иванович..." oninput="generate('fio')" />
+        </div>
+        <button class="btn-search" onclick="generate('fio')">Найти</button>
+      </div>
+      <div id="results-fio"><div class="empty-state">
+        <div class="empty-icon">◈</div>
+        <h3>Введи ФИО</h3>
+        <p>VK, OK, LinkedIn, судебные базы,<br>открытые реестры</p>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-phone">
+    <div class="card">
+      <div class="card-title">Поиск по номеру телефона</div>
+      <div class="input-group">
+        <div class="input-wrap">
+          <span class="input-icon">📱</span>
+          <input type="text" id="input-phone" placeholder="+79991234567..." oninput="generate('phone')" />
+        </div>
+        <button class="btn-search" onclick="generate('phone')">Найти</button>
+      </div>
+      <div id="results-phone"><div class="empty-state">
+        <div class="empty-icon">◈</div>
+        <h3>Введи номер</h3>
+        <p>Truecaller, GetContact, Глаз Бога,<br>WhatsApp, Telegram</p>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-email">
+    <div class="card">
+      <div class="card-title">Поиск по Email</div>
+      <div class="input-group">
+        <div class="input-wrap">
+          <span class="input-icon">📧</span>
+          <input type="text" id="input-email" placeholder="user@example.com..." oninput="generate('email')" />
+        </div>
+        <button class="btn-search" onclick="generate('email')">Найти</button>
+      </div>
+      <div id="results-email"><div class="empty-state">
+        <div class="empty-icon">◈</div>
+        <h3>Введи email</h3>
+        <p>HIBP, DeHashed, IntelX,<br>соцсети, утечки</p>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="tab-panel" id="panel-general">
+    <div class="card">
+      <div class="card-title">Общий поиск — любой запрос</div>
+      <div class="input-group">
+        <div class="input-wrap">
+          <span class="input-icon">🌐</span>
+          <input type="text" id="input-general" placeholder="любое имя, ник, данные..." oninput="generate('general')" />
+        </div>
+        <button class="btn-search" onclick="generate('general')">Найти</button>
+      </div>
+      <div id="results-general"><div class="empty-state">
+        <div class="empty-icon">◈</div>
+        <h3>Введи запрос</h3>
+        <p>Все поисковики, paste-сайты,<br>файловые дорки, новости</p>
+      </div></div>
+    </div>
+  </div>
+
+  <footer>
+    Sorrow &nbsp;·&nbsp; Social Injection &nbsp;·&nbsp; <a href="https://github.com/hugotobin/DorkbyTobin" target="_blank">GitHub</a>
+  </footer>
+
+</div>
+
+<script>
+const DORKS = {
+  nick(q) {
+    const e = encodeURIComponent;
+    const eq = encodeURIComponent(`"${q}"`);
+    return [
+      {
+        group: '🔍 Поисковики',
+        items: [
+          { icon:'🌐', name:'Google точный',       url:`https://www.google.com/search?q=${eq}`,                            query:`"${q}"` },
+          { icon:'🔎', name:'Google + соцсети',    url:`https://www.google.com/search?q=${eq}+site%3Avk.com+OR+site%3Ainstagram.com+OR+site%3Areddit.com`, query:`"${q}" site:vk OR ig OR reddit` },
+          { icon:'🦆', name:'DuckDuckGo',           url:`https://duckduckgo.com/?q=${eq}`,                                 query:`"${q}"` },
+          { icon:'🔵', name:'Bing',                 url:`https://www.bing.com/search?q=${eq}`,                             query:`"${q}"` },
+          { icon:'🇷🇺', name:'Яндекс',             url:`https://yandex.ru/search/?text=${eq}`,                            query:`"${q}"` },
+        ]
+      },
+      {
+        group: '📱 Социальные сети',
+        items: [
+          { icon:'💙', name:'VK поиск',            url:`https://vk.com/search?c[q]=${e(q)}&c[section]=people`,            query:`vk.com/search?q=${q}` },
+          { icon:'📸', name:'Instagram',           url:`https://www.instagram.com/${e(q)}/`,                              query:`instagram.com/${q}` },
+          { icon:'🐦', name:'Twitter / X',         url:`https://x.com/search?q=${eq}&src=typed_query&f=user`,            query:`x.com: "${q}"` },
+          { icon:'📘', name:'Facebook',            url:`https://www.facebook.com/search/people/?q=${e(q)}`,               query:`fb: ${q}` },
+          { icon:'💼', name:'LinkedIn',            url:`https://www.linkedin.com/search/results/people/?keywords=${e(q)}`, query:`linkedin: ${q}` },
+          { icon:'🎵', name:'TikTok',              url:`https://www.tiktok.com/@${e(q)}`,                                 query:`tiktok.com/@${q}` },
+          { icon:'📺', name:'YouTube',             url:`https://www.youtube.com/results?search_query=${e(q)}`,            query:`youtube: ${q}` },
+          { icon:'💬', name:'Telegram',            url:`https://t.me/${e(q)}`,                                            query:`t.me/${q}` },
+          { icon:'🎮', name:'Steam',               url:`https://steamcommunity.com/search/users/#text=${e(q)}`,           query:`steam: ${q}` },
+          { icon:'🎮', name:'Twitch',              url:`https://www.twitch.tv/${e(q)}`,                                   query:`twitch.tv/${q}` },
+        ]
+      },
+      {
+        group: '🛡️ OSINT Инструменты',
+        items: [
+          { icon:'🔦', name:'WhatsMyName',         url:`https://whatsmyname.app/?q=${e(q)}`,                              query:`whatsmyname: ${q}` },
+          { icon:'🌍', name:'Namecheckr',          url:`https://www.namecheckr.com/${e(q)}`,                             query:`namecheckr: ${q}` },
+          { icon:'🔴', name:'Reddit user',         url:`https://www.reddit.com/user/${e(q)}`,                            query:`reddit.com/user/${q}` },
+          { icon:'🐙', name:'GitHub user',         url:`https://github.com/${e(q)}`,                                     query:`github.com/${q}` },
+          { icon:'📝', name:'Pastebin dork',       url:`https://www.google.com/search?q=${eq}+site%3Apastebin.com`,      query:`"${q}" site:pastebin.com` },
+          { icon:'📋', name:'Paste sites',         url:`https://www.google.com/search?q=${eq}+site%3Apaste.ee+OR+site%3Adpaste.com`, query:`"${q}" paste sites` },
+        ]
+      }
+    ];
+  },
+
+  fio(q) {
+    const e = encodeURIComponent;
+    const eq = encodeURIComponent(`"${q}"`);
+    const parts = q.trim().split(/\s+/);
+    const short = parts.slice(0,2).join(' ');
+    const eShort = encodeURIComponent(`"${short}"`);
+    return [
+      {
+        group: '🔍 Поисковики',
+        items: [
+          { icon:'🌐', name:'Google точный',       url:`https://www.google.com/search?q=${eq}`,                           query:`"${q}"` },
+          { icon:'🇷🇺', name:'Яндекс',            url:`https://yandex.ru/search/?text=${eq}`,                            query:`"${q}"` },
+          { icon:'🔎', name:'Google Фамилия Имя',  url:`https://www.google.com/search?q=${eShort}`,                       query:`"${short}"` },
+          { icon:'📄', name:'Документы Google',    url:`https://www.google.com/search?q=${eq}+filetype%3Apdf+OR+filetype%3Adoc`, query:`"${q}" filetype:pdf/doc` },
+        ]
+      },
+      {
+        group: '📱 Социальные сети',
+        items: [
+          { icon:'💙', name:'VK поиск',            url:`https://vk.com/search?c[q]=${e(q)}&c[section]=people`,            query:`vk: ${q}` },
+          { icon:'🟠', name:'Одноклассники',       url:`https://ok.ru/search?query=${e(q)}&st.cmd=searchMain&st.mode=users`, query:`ok.ru: ${q}` },
+          { icon:'💼', name:'LinkedIn',            url:`https://www.linkedin.com/search/results/people/?keywords=${e(q)}`, query:`linkedin: ${q}` },
+          { icon:'📘', name:'Facebook',            url:`https://www.facebook.com/search/people/?q=${e(q)}`,               query:`fb: ${q}` },
+        ]
+      },
+      {
+        group: '⚖️ Открытые реестры',
+        items: [
+          { icon:'🏛️', name:'Росправосудие',       url:`https://rospravosudie.com/search#q=${e(q)}`,                      query:`rospravosudie: ${q}` },
+          { icon:'📰', name:'Коммерсантъ',         url:`https://www.kommersant.ru/search/results?search=${e(q)}`,         query:`kommersant: ${q}` },
+          { icon:'🔍', name:'СПАРК (Google)',       url:`https://www.google.com/search?q=${eq}+site%3Aspark-interfax.ru`, query:`"${q}" site:spark-interfax.ru` },
+          { icon:'⚖️', name:'Суды РФ',             url:`https://www.google.com/search?q=${eq}+site%3Asud.ru`,            query:`"${q}" site:sud.ru` },
+          { icon:'🏢', name:'ЕГРЮЛ (ФНС)',         url:`https://egrul.nalog.ru/index.html`,                               query:`egrul.nalog.ru` },
+          { icon:'📋', name:'Госзакупки',          url:`https://zakupki.gov.ru/epz/main/public/search/results.html?searchString=${e(q)}`, query:`zakupki.gov.ru: ${q}` },
+        ]
+      },
+      {
+        group: '🛡️ OSINT',
+        items: [
+          { icon:'📝', name:'Pastebin',            url:`https://www.google.com/search?q=${eq}+site%3Apastebin.com`,       query:`"${q}" site:pastebin.com` },
+          { icon:'📰', name:'СМИ / новости',       url:`https://news.google.com/search?q=${eq}`,                          query:`Google News: "${q}"` },
+        ]
+      }
+    ];
+  },
+
+  phone(q) {
+    const e = encodeURIComponent;
+    const clean = q.replace(/[\s\-\(\)]/g,'');
+    const fmt2 = clean.replace(/^\+/,'');
+    const eq = encodeURIComponent(`"${clean}"`);
+    return [
+      {
+        group: '🔍 Поисковики',
+        items: [
+          { icon:'🌐', name:'Google точный',       url:`https://www.google.com/search?q=${eq}`,                          query:`"${clean}"` },
+          { icon:'🇷🇺', name:'Яндекс',            url:`https://yandex.ru/search/?text=${eq}`,                           query:`"${clean}"` },
+          { icon:'🔵', name:'Google +7 формат',    url:`https://www.google.com/search?q=${encodeURIComponent(`"${clean}"`)}`, query:`"${clean}"` },
+          { icon:'📋', name:'Pastebin утечки',     url:`https://www.google.com/search?q=${eq}+site%3Apastebin.com`,      query:`"${clean}" site:pastebin.com` },
+        ]
+      },
+      {
+        group: '📞 Определители номера',
+        items: [
+          { icon:'📱', name:'Truecaller',           url:`https://www.truecaller.com/search/ru/${e(fmt2)}`,               query:`truecaller: ${fmt2}` },
+          { icon:'👁️', name:'GetContact (Google)', url:`https://www.google.com/search?q=${eq}+site%3Agetcontact.com`,   query:`"${clean}" site:getcontact.com` },
+          { icon:'📞', name:'NumBuster',            url:`https://numbuster.com/number/${e(fmt2)}`,                       query:`numbuster: ${fmt2}` },
+          { icon:'🔍', name:'PhoneInfoga',          url:`https://www.google.com/search?q=phoneinfoga+${e(clean)}`,        query:`phoneinfoga ${clean}` },
+          { icon:'📋', name:'CallerIdTest',         url:`https://www.google.com/search?q=${eq}+callerid`,                query:`"${clean}" callerid` },
+        ]
+      },
+      {
+        group: '📱 Мессенджеры и соцсети',
+        items: [
+          { icon:'💬', name:'Telegram (Google)',    url:`https://www.google.com/search?q=${eq}+site%3At.me`,             query:`"${clean}" site:t.me` },
+          { icon:'🟢', name:'WhatsApp',            url:`https://api.whatsapp.com/send?phone=${e(fmt2)}`,                 query:`wa.me/${fmt2}` },
+          { icon:'💙', name:'VK по номеру',        url:`https://vk.com/search?c[q]=${e(clean)}&c[section]=people`,      query:`vk: ${clean}` },
+          { icon:'📘', name:'Facebook',            url:`https://www.facebook.com/search/people/?q=${e(clean)}`,          query:`fb: ${clean}` },
+        ]
+      },
+      {
+        group: '🛡️ Утечки и OSINT',
+        items: [
+          { icon:'⚠️', name:'DeHashed',            url:`https://dehashed.com/search?query=${e(clean)}`,                 query:`dehashed: ${clean}` },
+          { icon:'🔓', name:'IntelX',              url:`https://intelx.io/?s=${e(clean)}`,                              query:`intelx: ${clean}` },
+          { icon:'🔍', name:'Глаз Бога (Google)',  url:`https://www.google.com/search?q=${eq}+%22%D0%93%D0%BB%D0%B0%D0%B7+%D0%91%D0%BE%D0%B3%D0%B0%22`, query:`"${clean}" Глаз Бога` },
+        ]
+      }
+    ];
+  },
+
+  email(q) {
+    const e = encodeURIComponent;
+    const eq = encodeURIComponent(`"${q}"`);
+    return [
+      {
+        group: '🔍 Поисковики',
+        items: [
+          { icon:'🌐', name:'Google точный',       url:`https://www.google.com/search?q=${eq}`,                          query:`"${q}"` },
+          { icon:'🇷🇺', name:'Яндекс',            url:`https://yandex.ru/search/?text=${eq}`,                           query:`"${q}"` },
+          { icon:'🔵', name:'Bing',                url:`https://www.bing.com/search?q=${eq}`,                            query:`"${q}"` },
+          { icon:'📄', name:'Google файлы',        url:`https://www.google.com/search?q=${eq}+filetype%3Apdf+OR+filetype%3Axlsx+OR+filetype%3Acsv`, query:`"${q}" filetype:pdf/xlsx/csv` },
+        ]
+      },
+      {
+        group: '🔓 Утечки данных',
+        items: [
+          { icon:'🔥', name:'HaveIBeenPwned',      url:`https://haveibeenpwned.com/account/${e(q)}`,                    query:`hibp: ${q}` },
+          { icon:'⚠️', name:'DeHashed',            url:`https://dehashed.com/search?query=${e(q)}`,                     query:`dehashed: ${q}` },
+          { icon:'🔍', name:'IntelX',              url:`https://intelx.io/?s=${e(q)}`,                                  query:`intelx: ${q}` },
+          { icon:'🌐', name:'LeakCheck',           url:`https://leakcheck.io/search?query=${e(q)}`,                     query:`leakcheck: ${q}` },
+          { icon:'📋', name:'Pastebin',            url:`https://www.google.com/search?q=${eq}+site%3Apastebin.com`,     query:`"${q}" site:pastebin.com` },
+        ]
+      },
+      {
+        group: '📱 Социальные сети',
+        items: [
+          { icon:'💙', name:'VK',                  url:`https://vk.com/search?c[q]=${e(q)}&c[section]=people`,          query:`vk: ${q}` },
+          { icon:'💼', name:'LinkedIn',            url:`https://www.linkedin.com/search/results/people/?keywords=${e(q)}`, query:`linkedin: ${q}` },
+          { icon:'📘', name:'Facebook',            url:`https://www.facebook.com/search/people/?q=${e(q)}`,              query:`fb: ${q}` },
+          { icon:'🐙', name:'GitHub',              url:`https://github.com/search?q=${e(q)}&type=users`,                query:`github: ${q}` },
+        ]
+      },
+      {
+        group: '🔧 Дополнительно',
+        items: [
+          { icon:'🌍', name:'Hunter.io',           url:`https://hunter.io/email-verifier/${e(q)}`,                      query:`hunter.io: ${q}` },
+          { icon:'📧', name:'Emailrep.io',         url:`https://emailrep.io/${e(q)}`,                                   query:`emailrep: ${q}` },
+          { icon:'🔎', name:'Google логин',        url:`https://www.google.com/search?q=${eq}+%22password%22+OR+%22login%22`, query:`"${q}" password OR login` },
+        ]
+      }
+    ];
+  },
+
+  general(q) {
+    const e = encodeURIComponent;
+    const eq = encodeURIComponent(`"${q}"`);
+    return [
+      {
+        group: '🔍 Поисковые движки',
+        items: [
+          { icon:'🌐', name:'Google точный',       url:`https://www.google.com/search?q=${eq}`,                          query:`"${q}"` },
+          { icon:'🇷🇺', name:'Яндекс',            url:`https://yandex.ru/search/?text=${eq}`,                           query:`"${q}"` },
+          { icon:'🦆', name:'DuckDuckGo',           url:`https://duckduckgo.com/?q=${eq}`,                               query:`"${q}"` },
+          { icon:'🔵', name:'Bing',                 url:`https://www.bing.com/search?q=${eq}`,                           query:`"${q}"` },
+          { icon:'🕵️', name:'Startpage',           url:`https://www.startpage.com/search?q=${eq}`,                      query:`"${q}"` },
+        ]
+      },
+      {
+        group: '📋 Paste & Leak сайты',
+        items: [
+          { icon:'📝', name:'Pastebin',            url:`https://www.google.com/search?q=${eq}+site%3Apastebin.com`,      query:`"${q}" site:pastebin.com` },
+          { icon:'📋', name:'paste.ee',            url:`https://www.google.com/search?q=${eq}+site%3Apaste.ee`,          query:`"${q}" site:paste.ee` },
+          { icon:'🔓', name:'DeHashed',            url:`https://dehashed.com/search?query=${e(q)}`,                      query:`dehashed: ${q}` },
+          { icon:'🔍', name:'IntelX',              url:`https://intelx.io/?s=${e(q)}`,                                   query:`intelx: ${q}` },
+        ]
+      },
+      {
+        group: '📁 Файлы и документы',
+        items: [
+          { icon:'📄', name:'PDF документы',       url:`https://www.google.com/search?q=${eq}+filetype%3Apdf`,           query:`"${q}" filetype:pdf` },
+          { icon:'📊', name:'Excel / CSV',         url:`https://www.google.com/search?q=${eq}+filetype%3Axlsx+OR+filetype%3Acsv`, query:`"${q}" filetype:xlsx/csv` },
+          { icon:'📝', name:'Текстовые файлы',     url:`https://www.google.com/search?q=${eq}+filetype%3Atxt`,           query:`"${q}" filetype:txt` },
+          { icon:'🌐', name:'Cached pages',        url:`https://www.google.com/search?q=${eq}+cache%3A`,                 query:`"${q}" cache:` },
+        ]
+      },
+      {
+        group: '📰 Новости и форумы',
+        items: [
+          { icon:'📰', name:'Google News',         url:`https://news.google.com/search?q=${eq}`,                         query:`Google News: "${q}"` },
+          { icon:'💬', name:'Reddit',              url:`https://www.reddit.com/search/?q=${eq}`,                         query:`reddit: "${q}"` },
+          { icon:'📚', name:'Wikipedia',           url:`https://en.wikipedia.org/w/index.php?search=${e(q)}`,            query:`wikipedia: ${q}` },
+        ]
+      }
+    ];
+  }
+};
+
+let activeTab = 'nick';
+
+function switchTab(tab) {
+  document.getElementById(`panel-${activeTab}`).classList.remove('active');
+  document.getElementById(`tab-${activeTab}`).classList.remove('active');
+  activeTab = tab;
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  const input = document.getElementById(`input-${tab}`);
+  if (input) { input.focus(); if (input.value.trim()) generate(tab); }
+}
+
+function generate(type) {
+  const input = document.getElementById(`input-${type}`);
+  const q = input ? input.value.trim() : '';
+  const container = document.getElementById(`results-${type}`);
+
+  if (!q) {
+    container.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">◈</div>
+      <h3>Введи запрос</h3>
+      <p>Начни вводить — дорки появятся автоматически</p>
+    </div>`;
+    return;
+  }
+
+  const groups = DORKS[type](q);
+  const total = groups.reduce((s,g) => s + g.items.length, 0);
+
+  let html = `<div class="open-all-bar" style="margin-bottom:16px">
+    <div class="results-count">Найдено <strong>${total}</strong> ссылок · <strong>"${escHtml(q)}"</strong></div>
+    <button class="btn-open-all" onclick="openAll('${type}')">↗ Открыть все</button>
+  </div>`;
+
+  for (const group of groups) {
+    html += `<div class="dork-section">
+      <div class="dork-section-title">${escHtml(group.group)}<span class="badge">${group.items.length}</span></div>
+      <div class="dork-grid">`;
+    for (const item of group.items) {
+      const su = escHtml(item.url), sq = escHtml(item.query),
+            sn = escHtml(item.name), si = escHtml(item.icon);
+      html += `<div class="dork-item">
+        <div class="dork-platform">${si}</div>
+        <div class="dork-info">
+          <div class="dork-name">${sn}</div>
+          <div class="dork-query">${sq}</div>
+        </div>
+        <div class="dork-actions">
+          <button class="btn-open" title="Открыть" onclick="openLink('${su}')">↗</button>
+          <button class="btn-copy" title="Копировать" onclick="copyLink(this,'${su}')">⎘</button>
+        </div>
+      </div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function openLink(url) { window.open(url,'_blank','noopener,noreferrer'); }
+
+function copyLink(btn, url) {
+  navigator.clipboard.writeText(url).then(() => {
+    btn.textContent = '✓'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '⎘'; btn.classList.remove('copied'); }, 1500);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = url; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    btn.textContent = '✓'; setTimeout(() => { btn.textContent = '⎘'; }, 1500);
+  });
+}
+
+function openAll(type) {
+  const input = document.getElementById(`input-${type}`);
+  if (!input || !input.value.trim()) return;
+  for (const g of DORKS[type](input.value.trim()))
+    for (const item of g.items)
+      window.open(item.url,'_blank','noopener,noreferrer');
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  ['nick','fio','phone','email','general'].forEach(t => {
+    const inp = document.getElementById(`input-${t}`);
+    if (inp) inp.addEventListener('keydown', e => { if (e.key==='Enter') generate(t); });
+  });
+  document.getElementById('input-nick').focus();
+});
+</script>
+</body>
+</html>
